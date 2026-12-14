@@ -1,0 +1,22 @@
+#!/bin/zsh
+set -eu
+cd "${0:A:h:h}"
+swift build -c release
+binary="$(swift build -c release --show-bin-path)/MentionBar"
+mkdir -p build
+stage="$(mktemp -d build/.package.XXXXXXXX)"
+trap 'rm -rf -- "$stage"' EXIT
+bundle="$stage/MentionBar.app/Contents"
+mkdir -p "$bundle/MacOS" "$bundle/Resources"
+cp "$binary" "$bundle/MacOS/MentionBar"
+cp Resources/Info.plist "$bundle/Info.plist"
+cp Resources/claude_feed.py Resources/gmail_imap.py "$bundle/Resources/"
+cp Resources/mentionbar_*.py "$bundle/Resources/"
+install -m 755 "Resources/Claude PR Listener.command" "$bundle/Resources/Claude PR Listener.command"
+swift scripts/icon.swift build/MentionBar.iconset
+iconutil -c icns build/MentionBar.iconset -o "$bundle/Resources/MentionBar.icns"
+codesign --force --sign - --options runtime --entitlements Resources/entitlements.plist "$stage/MentionBar.app"
+codesign --verify --strict "$stage/MentionBar.app"
+mkdir -p build/MentionBar.app
+/usr/bin/rsync -a --delete "$stage/MentionBar.app/" build/MentionBar.app/
+codesign --verify --strict build/MentionBar.app

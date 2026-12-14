@@ -1,0 +1,14 @@
+#!/bin/zsh
+set -eu
+cd "${0:A:h:h}"
+/usr/bin/python3 -B -m unittest discover -s Tests -p 'test_*.py'
+developer_dir="$(xcode-select -p)"
+if [[ "$developer_dir" == */CommandLineTools && -d "$developer_dir/Library/Developer/Frameworks/Testing.framework" ]]; then
+  frameworks="$developer_dir/Library/Developer/Frameworks"
+  swift test --disable-xctest --enable-swift-testing \
+    -Xswiftc "-F$frameworks" -Xlinker "-F$frameworks" \
+    -Xlinker -rpath -Xlinker "$frameworks" \
+    -Xlinker -rpath -Xlinker "$developer_dir/Library/Developer/usr/lib" "$@"
+else
+  swift test "$@"
+fi
